@@ -1,0 +1,237 @@
+{
+  "_comment": "Dory 2.0 (NVIDIA-Nemotron-Labs-Dory2.0-4B). GGUF names follow llama.cpp PR #32766. Q4NX names are our own 'dory2.*' convention (see docs/SPEC_Q4NX_DORY2.md). Variant HQ: loop conditioning/seam/adapter weights stay BF16 (sensitive looped model); only lm_head is Q8_0. Variant Q8: toutes les matrices du corps en Q8_0 (test de qualité).",
+  "q4nx_config": {
+    "row_block_size": 32,
+    "col_block_size": 256,
+    "parallel_size": 32,
+    "keep_block_in_2D": true
+  },
+  "default_tensor_type": "Q8_0",
+  "name_map": {
+    "embedding": {
+      "gguf_name": "token_embd.weight",
+      "q4nx_name": "model.embed_tokens.weight",
+      "default_tensor_type": "BF16"
+    },
+    "final_norm": {
+      "gguf_name": "output_norm.weight",
+      "q4nx_name": "model.norm.weight",
+      "default_tensor_type": "BF16"
+    },
+    "lm_head": {
+      "gguf_name": "output.weight",
+      "q4nx_name": "lm_head.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "loop_cond_up_w": {
+      "gguf_name": "loop_cond_up.weight",
+      "q4nx_name": "model.loop_conditioner.mlp.0.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_cond_up_b": {
+      "gguf_name": "loop_cond_up.bias",
+      "q4nx_name": "model.loop_conditioner.mlp.0.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_cond_down_w": {
+      "gguf_name": "loop_cond_down.weight",
+      "q4nx_name": "model.loop_conditioner.mlp.2.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_cond_down_b": {
+      "gguf_name": "loop_cond_down.bias",
+      "q4nx_name": "model.loop_conditioner.mlp.2.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_entry_norm": {
+      "gguf_name": "loop_entry_norm.weight",
+      "q4nx_name": "model.loop_seam.entry_norm.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_entry_gamma_w": {
+      "gguf_name": "loop_entry_gamma.weight",
+      "q4nx_name": "model.loop_seam.entry_gamma.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_entry_gamma_b": {
+      "gguf_name": "loop_entry_gamma.bias",
+      "q4nx_name": "model.loop_seam.entry_gamma.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_entry_beta_w": {
+      "gguf_name": "loop_entry_beta.weight",
+      "q4nx_name": "model.loop_seam.entry_beta.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_entry_beta_b": {
+      "gguf_name": "loop_entry_beta.bias",
+      "q4nx_name": "model.loop_seam.entry_beta.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_exit_gate_w": {
+      "gguf_name": "loop_exit_gate.weight",
+      "q4nx_name": "model.loop_seam.exit_gate.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_exit_gate_b": {
+      "gguf_name": "loop_exit_gate.bias",
+      "q4nx_name": "model.loop_seam.exit_gate.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_input_mix_w": {
+      "gguf_name": "loop_input_mix.weight",
+      "q4nx_name": "model.loop_seam.input_mix.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_input_mix_b": {
+      "gguf_name": "loop_input_mix.bias",
+      "q4nx_name": "model.loop_seam.input_mix.bias",
+      "default_tensor_type": "BF16"
+    },
+    "state_update_w": {
+      "gguf_name": "state_update.weight",
+      "q4nx_name": "model.state_update.proj.weight",
+      "default_tensor_type": "BF16"
+    },
+    "state_update_b": {
+      "gguf_name": "state_update.bias",
+      "q4nx_name": "model.state_update.proj.bias",
+      "default_tensor_type": "BF16"
+    },
+    "state_alpha": {
+      "gguf_name": "state_alpha.weight",
+      "q4nx_name": "model.state_update.base_alpha_raw",
+      "default_tensor_type": "BF16"
+    },
+    "attn_norm": {
+      "gguf_name": "blk.{bid}.attn_norm.weight",
+      "q4nx_name": "model.layers.{bid}.input_layernorm.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_gamma_w": {
+      "gguf_name": "blk.{bid}.loop_gamma.weight",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.gamma_head.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_gamma_b": {
+      "gguf_name": "blk.{bid}.loop_gamma.bias",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.gamma_head.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_beta_w": {
+      "gguf_name": "blk.{bid}.loop_beta.weight",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.beta_head.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_beta_b": {
+      "gguf_name": "blk.{bid}.loop_beta.bias",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.beta_head.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_gate_w": {
+      "gguf_name": "blk.{bid}.loop_gate.weight",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.gate_head.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_gate_b": {
+      "gguf_name": "blk.{bid}.loop_gate.bias",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.gate_head.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_adapter_gate_w": {
+      "gguf_name": "blk.{bid}.loop_adapter_gate.weight",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.adapter_gate.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_adapter_gate_b": {
+      "gguf_name": "blk.{bid}.loop_adapter_gate.bias",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.adapter_gate.bias",
+      "default_tensor_type": "BF16"
+    },
+    "loop_adapter_up": {
+      "gguf_name": "blk.{bid}.loop_adapter_up.weight",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.up_proj.weight",
+      "default_tensor_type": "BF16"
+    },
+    "loop_adapter_down": {
+      "gguf_name": "blk.{bid}.loop_adapter_down.weight",
+      "q4nx_name": "model.layers.{bid}.loop_conditioning.down_proj.weight",
+      "default_tensor_type": "BF16"
+    },
+    "full_q": {
+      "gguf_name": "blk.{bid}.attn_q.weight",
+      "q4nx_name": "model.layers.{bid}.attn.q_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "full_k": {
+      "gguf_name": "blk.{bid}.attn_k.weight",
+      "q4nx_name": "model.layers.{bid}.attn.k_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "full_v": {
+      "gguf_name": "blk.{bid}.attn_v.weight",
+      "q4nx_name": "model.layers.{bid}.attn.v_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "full_o": {
+      "gguf_name": "blk.{bid}.attn_output.weight",
+      "q4nx_name": "model.layers.{bid}.attn.o_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "gdp_z": {
+      "gguf_name": "blk.{bid}.attn_gate.weight",
+      "q4nx_name": "model.layers.{bid}.attn.z_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "ffn_up": {
+      "gguf_name": "blk.{bid}.ffn_up.weight",
+      "q4nx_name": "model.layers.{bid}.ffn.up_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "ffn_down": {
+      "gguf_name": "blk.{bid}.ffn_down.weight",
+      "q4nx_name": "model.layers.{bid}.ffn.down_proj.weight",
+      "default_tensor_type": "Q8_0"
+    },
+    "gdp_alpha": {
+      "gguf_name": "blk.{bid}.ssm_alpha.weight",
+      "q4nx_name": "model.layers.{bid}.mixer.a_proj.weight",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_beta": {
+      "gguf_name": "blk.{bid}.ssm_beta.weight",
+      "q4nx_name": "model.layers.{bid}.mixer.b_proj.weight",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_a": {
+      "gguf_name": "blk.{bid}.ssm_a",
+      "q4nx_name": "model.layers.{bid}.mixer.ssm_a",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_a_weight": {
+      "gguf_name": "blk.{bid}.ssm_a.weight",
+      "q4nx_name": "model.layers.{bid}.mixer.ssm_a",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_dt": {
+      "gguf_name": "blk.{bid}.ssm_dt.bias",
+      "q4nx_name": "model.layers.{bid}.mixer.dt_bias",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_conv": {
+      "gguf_name": "blk.{bid}.ssm_conv1d.weight",
+      "q4nx_name": "model.layers.{bid}.mixer.conv1d.weight",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_norm": {
+      "gguf_name": "blk.{bid}.ssm_norm.weight",
+      "q4nx_name": "model.layers.{bid}.mixer.norm.weight",
+      "default_tensor_type": "BF16"
+    },
+    "gdp_out": {
+      "gguf_name": "blk.{bid}.ssm_out.weight",
+      "q4nx_name": "model.layers.{bid}.mixer.out_proj.weight",
+      "default_tensor_type": "Q8_0"
+    }
+  }
+}

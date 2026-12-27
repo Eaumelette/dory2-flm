@@ -1,0 +1,14 @@
+.venv/
+models/*.gguf
+models/*.safetensors
+models/**/model-*.safetensors
+out/
+work/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+vendor/
+scripts/__pycache__/
+work/
+models/Dory2.0-4B-NPU2
