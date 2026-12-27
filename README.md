@@ -9,28 +9,30 @@ The modified FLM engine and custom AIE2P kernels live on the upstream-ready fork
 
 - **1.90 GB Q4_K weights + AWQ scaling** (`alpha=0.25, max=2.5`, logprob `" Paris"` **`−0.17627`**, `nonfinite=0`).
 - **Custom AIE2P XDNA2 kernels** (zero-copy weight layout across all 3 GEMM kernels, zero RTP on M=1/M=8):
-  - `dory2_mvm_q4k.xclbin` — 16-ch M=1 decode
+  - `dory2_mvm_q4k.xclbin` (v2) — 16-ch M=1 decode with fused `FLAG_RELU2` & in-DM `FLAG_ACCUM_K4` (`lm_head` **`84.5–85.4 GB/s`**, fused MLP `runlist` `up+ReLU²+down_k4` in **`0.62 ms`**)
   - `dory2_mvm8_q4k.xclbin` — 16-ch M=8 verify & batched multi-agent decode
   - `dory2_prefill_q4k.xclbin` — wide Q4_K prefill GEMM (`M=64..512`)
+  - `dory2_attn_pf.xclbin` — DH=128 GQA 1:3 NoPE causal FlashAttention prefill (**`43.3×` vs CPU at `L=512`**, `1.52 ms` vs `65.78 ms`, `cos = 0.999760`)
   - `dory2_gdp.xclbin` + `dory2.switches` — 32-core full-FP32 (3-limb triangular `~6e-8`) Gated DeltaProduct recurrence with control-packet warm switches (opt-in)
-- **Passive low-CPU worker pool** (zero OpenMP / zero `VCOMP140.DLL`, `std::condition_variable` + fixed worker IDs): real Windows CPU dropped from **~95–100 % → `7–10 %`** (**~90 % CPU stays free** for other work).
-- **Chunked prefill + GQA group-shared attention + KV trim-on-clear** (`DORY2_PREFILL_CHUNK=512` default): eliminates the `~290 MiB / 1k tok` scratch RAM explosion (`32k` context drops to **`~5.2 GiB` live RAM** vs `~14.2 GiB` unchunked), re-enables async NPU VKQZ overlap for `L > 512`, shares every K/V DDR5 load across 3 query heads (**`+21–40 %` prefill speedup**), and frees KV slots `> 8192` immediately on clear.
+- **Fused MLP runlist + AWQ row folding + register-tiled GDP**: fuses `up_proj + ReLU² + down_proj (k=4)` into one `xrt::runlist`, folds `1/sqrt(s1)` into `up_proj`, parallelizes `L=1` `conv1d` and int8 loop-conditioning adapters, and keeps GDP state in AVX-512 registers across all 3 Householder steps — pushing pure `M=1` solo from `12.0 → 16.6 tok/s` (`DORY2_SPEC=0`) and **`15.8–19.1 tok/s`** live (`4.1 %` CPU!).
+- **Chunked prefill + NPU FlashAttention + KV trim-on-clear** (`DORY2_PREFILL_CHUNK=512`, `DORY2_NPU_ATTN=1` default): eliminates the `~290 MiB / 1k tok` scratch RAM explosion (`32k` live RAM **`~5.1–5.2 GiB`** vs `~14.5 GiB` unchunked), keeps prefill **`174–195 tok/s` all the way from `2.4k` to `32k`**, and frees KV slots `> 8192` immediately on clear.
 - **Prefix Slot Cache** (`flm_state_api` v2, `D2ST`) + **Smart Continuous Batching** (`flm_batch_api` v2, `DORY2_BATCH=8`): keeps `n-gram` speculative decoding for solo requests and automatically groups 2–8 concurrent sub-agents into one M=8 NPU pass.
 
 ## Measured Performance (`dory2-4b-FLM` on Ryzen AI 7 350)
 
 | Workload | Throughput | Real `flm.exe` CPU% |
 |---|---:|---:|
-| Solo chat (`wl_fr_chat`) | `7.2–9.8 tok/s` | `~6.8 %` |
-| Solo structured (`wl_ngram`, `n-gram` spec) | `8.7–17.3 tok/s` | `~6.8 %` |
-| Prefill `L=2436` (exact `K=3`, chunk=512) | **`113.6 tok/s`** | `4.0 GiB` RAM |
-| Prefill `L=4236` (exact `K=3`, chunk=512) | **`101.0 tok/s`** | `4.1 GiB` RAM |
-| Prefill `L=8436` (exact `K=3`, chunk=512) | **`74.4 tok/s`** | `3.9 GiB` post-trim |
-| Prefill `L=15997` (exact `K=3`, chunk=512) | **`50.8 tok/s`** | `4.6 GiB` live / `3.9 GiB` post-trim |
-| Prefill `L=32000` (exact `K=3`, chunk=512) | CPU attn `O(L²)` bound | **`5.2 GiB` live** (pure KV!) |
-| Prefix cache hit (`209/233` shared tokens) | `~5.2 s` (`54 MB` slot) | `~7.5 %` |
-| 4 concurrent sub-agents (`batch4`, `exact_match=True`) | **`17.0–24.3 tok/s`** agg | `~7.3 %` |
-| 8 concurrent sub-agents (`batch8`) | **`34.8–39.0 tok/s`** agg | `~8.9–9.5 %` |
+| Solo chat (`SOLO_FR_CHAT`, `K=3` exact) | **`15.75 tok/s`** | **`4.1 %` CPU** (`4.1 GiB` RAM) |
+| Solo structured JSON (`SOLO_NGRAM`, `n-gram` spec) | **`18.04 tok/s`** | **`5.1 %` CPU** (`4.1 GiB` RAM) |
+| Prefill `L=980` (`TC_COLD`, `2× dory-read`) | **`193.4 tok/s`** (`5.07 s` TTFT) | `dec=16.06 tok/s` |
+| Prefix cache hit (`920/973` cached tokens) | **`0.36 s` TTFT** | `dec=15.44 tok/s` |
+| Prefill `L=2436` (exact `K=3`, NPU FlashAttn) | **`195.3 tok/s`** (`12.47 s`) | `dec=19.10 tok/s` |
+| Prefill `L=4236` (exact `K=3`, NPU FlashAttn) | **`194.7 tok/s`** (`21.75 s`) | `dec=18.51 tok/s` |
+| Prefill `L=8436` (exact `K=3`, NPU FlashAttn) | **`191.2 tok/s`** (`44.13 s`) | `dec=14.63 tok/s`, `4.7 GiB` post-trim |
+| Prefill `L=15997` (exact `K=3`, NPU FlashAttn) | **`180.8 tok/s`** (`88.49 s`) | `dec=13.02 tok/s`, `4.7 GiB` post-trim |
+| Prefill `L=32017` (exact `K=3`, NPU FlashAttn) | **`174.4 tok/s`** (`183.56 s`) | `dec=9.88 tok/s`, **`4.9 GiB` post-trim** |
+| 4 concurrent sub-agents (`BATCH4`) | **`34.73 tok/s`** agg | **`6.1 %` CPU** (`4.4 GiB` RAM) |
+| 8 concurrent sub-agents (`BATCH8`) | **`54.62 tok/s`** agg | **`8.8 %` CPU** (`4.8 GiB` RAM) |
 
 ## Runtime Environment Variables
 
@@ -41,6 +43,8 @@ The modified FLM engine and custom AIE2P kernels live on the upstream-ready fork
 | `DORY2_AWQ` | `1` | Load `<model_path>/awq_scales.bin` (`DORY2_AWQ_ALPHA=0.25`, `DORY2_AWQ_MAX=2.5`). |
 | `DORY2_NPU_MVM8` | `1` | Enable M=8 batched Q4_K kernel (spec verify + multi-agent batching). |
 | `DORY2_NPU_PREFILL_Q4K` | `1` | Enable wide Q4_K prefill GEMM (`DORY2_PREFILL_MIN_L=25`). |
+| `DORY2_FUSED_MLP` | `1` | Fuse `up_proj + ReLU² + down_proj (k=4)` into one `xrt::runlist` with AWQ `1/sqrt(s1)` row folding. |
+| `DORY2_NPU_ATTN` | `1` | Enable NPU FlashAttention (`dory2_attn_pf.xclbin`, `DORY2_NPU_ATTN_MIN_L=128`). |
 | `DORY2_PREFILL_CHUNK` | `512` | Max tokens per prefill chunk (`32..4096`); caps scratch RAM and keeps async VKQZ overlap active. |
 | `DORY2_PREFILL_LOOPS` | `0` | Exact `K` prefill by default (`1..K-1` opt-in experimental fast prefix + `K` tail; breaks multi-token prompt recall / tool calling). |
 | `DORY2_PREFILL_TAIL` | `1` | Final tokens refined at full `K` during fast prefill (`1..16`). |

@@ -11,11 +11,11 @@ This PR adds support for **NVIDIA-Nemotron-Labs-Dory2.0-4B** (looped hybrid Gate
 
 ### Key Features
 1. **Custom AIE2P Q4_K kernels (zero-copy shared weight layout, 1.90 GB total BO)**:
-   - `FLM_Xclbin/Dory2_mvm_q4k/` — 16-channel M=1 decode (`cos = 0.999997–0.999999`, `lm_head` `2.88 ms / 80.9 GB/s`).
+   - `FLM_Xclbin/Dory2_mvm_q4k/` (v2) — 16-channel M=1 decode with backwards-compatible header flags (`FLAG_RELU2`, `FLAG_ACCUM_K4`) enabling fused `up + ReLU² + down_k4` MLP `xrt::runlist` (`0.62 ms`, `cos = 0.999998`, `lm_head` **`2.75 ms / 84.5–85.4 GB/s`**).
    - `FLM_Xclbin/Dory2_mvm8_q4k/` — 16-channel M=8 speculative verify & multi-agent decode (`cos = 0.999999`).
    - Reuse of wide Q4_K prefill GEMM (`dequant_mm_bfp16_rtm2_glu_512x512x512`) zero-copy on the same BOs.
-   - `FLM_Xclbin/Dory2_gdp/` — 32-core full-FP32 (3-limb triangular `~6e-8`) Gated DeltaProduct recurrence kernel (`o_cos = 1.000000, s_cos = 1.000000, maxabs = 0.00000, nonfinite = 0`) with `aie2p-launchlib` warm switches (opt-in via `DORY2_NPU_GDP=1`).
-   - `FLM_Xclbin/Dory2_mvm_mix/` — legacy mixed Q4_1/Q8_0 16-ch M=1 fallback.
+   - Reuse of `generic_prefill_attention/attention_DH_128_GQA_1_3` as `dory2_attn_pf.xclbin` (**`43.3×` vs CPU at `L=512`**, `1.52 ms` vs `65.78 ms`, `cos = 0.999760`, `nonfinite = 0`).
+   - `FLM_Xclbin/Dory2_gdp/` — 32-core full-FP32 (3-limb triangular `~6e-8`) Gated DeltaProduct recurrence kernel (`o_cos = s_cos = 1.000000, maxabs = 0.00000`) with warm switches (opt-in via `DORY2_NPU_GDP=1`).
 2. **Passive low-CPU worker pool (`dory2_thread_pool.hpp`)**:
    - Eliminates MSVC OpenMP (`vcomp140.dll`) busy-wait spinning across all logical cores.
    - Zero-allocation thunk + `std::atomic` remaining counter + permanent worker IDs.
@@ -33,11 +33,11 @@ This PR adds support for **NVIDIA-Nemotron-Labs-Dory2.0-4B** (looped hybrid Gate
    - No changes to unrelated engines (`dequant.cpp` is untouched vs `main`).
 
 ### Benchmarks (AMD Ryzen AI 7 350, 8c/16t, Krackan XDNA2, Windows)
-- **Solo `wl_fr_chat` / `wl_ngram`**: `7.2–9.8` / `8.7–17.3 tok/s` (`~6.8 %` CPU)
-- **Prefill (`K=3` exact, chunk=512, GQA group-shared)**: `L=980: 101.6`, `L=2436: 113.6`, `L=4236: 101.0`, `L=8436: 74.4`, `L=15997: 50.8 tok/s` (`32k` live RAM: **`5.2 GiB`**, post-trim: **`3.9 GiB`**)
-- **Prefix cache hit (`209/233` tokens)**: `~5.2 s` (`~7.5 %` CPU)
-- **4 concurrent sub-agents (`batch4`)**: `17.0–24.3 tok/s` agg (`exact_match=True`, `~7.3 %` CPU)
-- **8 concurrent sub-agents (`batch8`)**: `34.8–39.0 tok/s` agg (`~8.9–9.5 %` CPU)
+- **Solo `SOLO_FR_CHAT` / `SOLO_NGRAM`**: **`15.75`** / **`18.04 tok/s`** (`4.1–5.1 %` CPU; pure `DORY2_SPEC=0`: **`16.58 tok/s`**)
+- **Prefill (`K=3` exact, chunk=512, NPU FlashAttn)**: `L=980: 193.4`, `L=2436: 195.3`, `L=4236: 194.7`, `L=8436: 191.2`, `L=15997: 180.8`, **`L=32017: 174.4 tok/s` (`183.6 s`, `4.9 GiB` post-trim)**
+- **Prefix cache hit (`920/973` tokens)**: **`0.36 s` TTFT**, `15.44 tok/s` dec
+- **4 concurrent sub-agents (`BATCH4`)**: **`34.73 tok/s`** agg (`6.1 %` CPU)
+- **8 concurrent sub-agents (`BATCH8`)**: **`54.62 tok/s`** agg (`8.8 %` CPU)
 
 ### Verification
 - Built cleanly with VS2022 (`MSVC 14.44`) + CMake (`dory2_npu.dll`, zero `VCOMP140.DLL` dependency).
